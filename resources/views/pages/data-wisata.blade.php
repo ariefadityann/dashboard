@@ -324,7 +324,7 @@ function updateOptions(katId, deskId) {
 
     if (kategori === "Desa Wisata") options = ["Desa Wisata"];
     else if (kategori === "Wisata") options = ["Wisata Alam", "Wisata Buatan"];
-    else if (kategori === "Kuliner") options = ["Kafe", "Resto"];
+    else if (kategori === "Kuliner") options = ["Kafe", "Resto", "Rumah Makan", "Kedai"];
     else if (kategori === "Oleh-Oleh") options = ["Pakaian", "Makanan"];
     else if (kategori === "Penginapan") options = ["Hotel"];
 
