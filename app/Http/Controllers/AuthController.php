@@ -76,24 +76,12 @@ class AuthController extends Controller
             ]);
         }
 
-        // Generate OTP 6 digit
-        $otpCode = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-
-        // Simpan OTP ke database (expired 10 menit)
-        OtpVerification::create([
-            'email' => $request->email,
-            'otp_code' => $otpCode,
-            'type' => 'email_verification',
-            'expires_at' => Carbon::now()->addMinutes(10),
-            'is_verified' => false,
-        ]);
-
-        // Kirim email OTP
-        try {
-            Mail::to($request->email)->send(new OtpMail($otpCode, 'email_verification'));
-        } catch (\Exception $e) {
-            // Log error tapi tetap return success (OTP sudah tersimpan di database)
-            \Log::error('Failed to send OTP email: ' . $e->getMessage());
+        // Generate, simpan, dan kirim OTP
+        if (!$this->issueAndSendOtp($request->email, 'email_verification')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal mengirim kode OTP ke email. Silakan periksa konfigurasi SMTP atau coba lagi nanti.',
+            ], 500);
         }
 
         return response()->json([
@@ -230,29 +218,11 @@ class AuthController extends Controller
             ], 400);
         }
 
-        // Hapus OTP lama yang belum verified
-        OtpVerification::where('email', $request->email)
-            ->where('type', 'email_verification')
-            ->where('is_verified', false)
-            ->delete();
-
-        // Generate OTP baru
-        $otpCode = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-
-        // Simpan OTP baru
-        OtpVerification::create([
-            'email' => $request->email,
-            'otp_code' => $otpCode,
-            'type' => 'email_verification',
-            'expires_at' => Carbon::now()->addMinutes(10),
-            'is_verified' => false,
-        ]);
-
-        // Kirim email OTP
-        try {
-            Mail::to($request->email)->send(new OtpMail($otpCode, 'email_verification'));
-        } catch (\Exception $e) {
-            \Log::error('Failed to send OTP email: ' . $e->getMessage());
+        if (!$this->issueAndSendOtp($request->email, 'email_verification')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal mengirim ulang kode OTP ke email. Silakan periksa konfigurasi SMTP atau coba lagi nanti.',
+            ], 500);
         }
 
         return response()->json([
@@ -270,29 +240,11 @@ class AuthController extends Controller
             'email' => 'required|email|exists:users,email',
         ]);
 
-        // Hapus OTP lama untuk forgot password
-        OtpVerification::where('email', $request->email)
-            ->where('type', 'password_reset')
-            ->where('is_verified', false)
-            ->delete();
-
-        // Generate OTP baru
-        $otpCode = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-
-        // Simpan OTP
-        OtpVerification::create([
-            'email' => $request->email,
-            'otp_code' => $otpCode,
-            'type' => 'password_reset',
-            'expires_at' => Carbon::now()->addMinutes(10),
-            'is_verified' => false,
-        ]);
-
-        // Kirim email OTP
-        try {
-            Mail::to($request->email)->send(new OtpMail($otpCode, 'password_reset'));
-        } catch (\Exception $e) {
-            \Log::error('Failed to send OTP email: ' . $e->getMessage());
+        if (!$this->issueAndSendOtp($request->email, 'password_reset')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal mengirim kode OTP reset password ke email. Silakan periksa konfigurasi SMTP atau coba lagi nanti.',
+            ], 500);
         }
 
         return response()->json([
@@ -398,5 +350,39 @@ class AuthController extends Controller
             'success' => true,
             'message' => 'Logout berhasil'
         ], 200);
+    }
+
+    /**
+     * Generate, simpan, dan kirim OTP ke email.
+     * Menghapus record OTP jika pengiriman email gagal agar tidak menyisakan OTP yang tidak terkirim.
+     */
+    private function issueAndSendOtp(string $email, string $type): bool
+    {
+        OtpVerification::where('email', $email)
+            ->where('type', $type)
+            ->where('is_verified', false)
+            ->delete();
+
+        $otpCode = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+
+        $otpRecord = OtpVerification::create([
+            'email' => $email,
+            'otp_code' => $otpCode,
+            'type' => $type,
+            'expires_at' => Carbon::now()->addMinutes(10),
+            'is_verified' => false,
+        ]);
+
+        try {
+            Mail::to($email)->send(new OtpMail($otpCode, $type));
+            return true;
+        } catch (\Throwable $e) {
+            \Log::error('Failed to send OTP email: ' . $e->getMessage(), [
+                'email' => $email,
+                'type' => $type,
+            ]);
+            $otpRecord->delete();
+            return false;
+        }
     }
 }

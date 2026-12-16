@@ -9,9 +9,6 @@ use App\Http\Controllers\ParkirBookingController;
 use App\Http\Controllers\Admin\WisataApiController;
 use App\Http\Controllers\CommentApiController;
 
-// Rute Notifikasi Midtrans (Webhook Publik) - Direct: /api/midtrans/notification
-Route::match(['get', 'post'], '/midtrans/notification', [MidtransController::class, 'notificationHandler']);
-
 Route::prefix('dolanbanyumas')->group(function () {
 
     // === AUTHENTICATION ROUTES (PUBLIC) ===
@@ -32,8 +29,8 @@ Route::prefix('dolanbanyumas')->group(function () {
     Route::post('/midtrans/transaction', [MidtransController::class, 'createTransaction']);
     Route::post('/midtrans/booking-parkir', [ParkirBookingController::class, 'createBooking']);
     
-    // Rute Notifikasi (Bisa diakses juga via prefix: /api/dolanbanyumas/midtrans/notification)
-    Route::match(['get', 'post'], '/midtrans/notification', [MidtransController::class, 'notificationHandler']);
+    // Rute Notifikasi (HARUS PUBLIK agar bisa diakses Midtrans)
+    Route::post('/midtrans/notification', [MidtransController::class, 'notificationHandler']);
 
     // === WISATA API ROUTES (PUBLIC) ===
     // Get wisata dengan pagination & filter
